@@ -25,6 +25,10 @@ Preferred communication style: Simple, everyday language.
 
 **State Management:**
 - **TanStack Query (React Query)** - Server state management, data fetching, and caching
+- **React Hook Form** - Form state management with validation
+  - Integrated with Zod via `@hookform/resolvers/zod`
+  - Client-side validation before API submission
+  - Russian error messages displayed inline via `<FormMessage />`
 - **React Hooks** - Local component state management
 
 **Design Pattern:**
@@ -45,10 +49,15 @@ Preferred communication style: Simple, everyday language.
 
 **API Endpoints:**
 - `POST /api/contact` - Handles contact form submissions and sends notifications to Telegram
+  - Validates request body using shared Zod schema
+  - Returns localized Russian error messages on validation failures
+  - Sends formatted HTML messages to Telegram bot with customer details and timestamp
 
 **Data Validation:**
-- **Zod** - Schema validation for API requests
+- **Zod** - Schema validation for API requests with Russian error messages
 - **Drizzle-Zod** - Database schema to Zod schema conversion
+- **Shared Schema (`shared/schema.ts`)** - Used by both frontend (react-hook-form) and backend for consistent validation
+  - `contactFormSchema` - Validates name (min 2 chars), phone (min 10 chars), message (min 10 chars)
 
 ### Data Storage Solutions
 
