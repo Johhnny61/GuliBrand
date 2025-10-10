@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { contactFormSchema } from "@shared/schema";
 import axios from "axios";
+import { ZodError } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Contact form endpoint - sends message to Telegram
@@ -53,11 +54,12 @@ ${message}
     } catch (error) {
       console.error("Error sending contact form:", error);
       
-      if (error instanceof Error && 'errors' in error) {
+      if (error instanceof ZodError) {
         // Validation error
+        const firstError = error.issues[0];
         return res.status(400).json({ 
           success: false, 
-          message: "Пожалуйста, проверьте правильность заполнения формы" 
+          message: firstError?.message || "Пожалуйста, проверьте правильность заполнения формы" 
         });
       }
 

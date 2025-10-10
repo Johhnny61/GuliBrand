@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,17 +6,31 @@ import { MapPin, Phone, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { contactFormSchema, type ContactForm } from "@shared/schema";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 
 export default function ContactSection() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    message: ""
+  
+  const form = useForm<ContactForm>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      name: "",
+      phone: "",
+      message: "",
+    },
   });
 
   const contactMutation = useMutation({
-    mutationFn: async (data: typeof formData) => {
+    mutationFn: async (data: ContactForm) => {
       const response = await apiRequest("POST", "/api/contact", data);
       return await response.json() as { success: boolean; message: string };
     },
@@ -26,20 +39,48 @@ export default function ContactSection() {
         title: "Успешно!",
         description: data.message,
       });
-      setFormData({ name: "", phone: "", message: "" });
+      form.reset();
     },
     onError: (error: any) => {
+      // Extract the actual error message from the response
+      let errorMessage = "Произошла ошибка при отправке сообщения";
+      
+      // Error from apiRequest comes in format "statusCode: responseText"
+      // where responseText could be JSON string like '{"success":false,"message":"..."}'
+      if (error.message) {
+        const parts = error.message.split(': ');
+        
+        // If we have a status code and response text
+        if (parts.length >= 2) {
+          // Join everything after the first colon (in case message contains colons)
+          const responseText = parts.slice(1).join(': ');
+          
+          try {
+            // Try to parse as JSON
+            const errorData = JSON.parse(responseText);
+            if (errorData.message) {
+              errorMessage = errorData.message;
+            }
+          } catch {
+            // If not JSON, use the text as-is
+            errorMessage = responseText;
+          }
+        } else {
+          // No status code prefix, use message as-is
+          errorMessage = error.message;
+        }
+      }
+      
       toast({
         title: "Ошибка",
-        description: error.message || "Произошла ошибка при отправке сообщения",
+        description: errorMessage,
         variant: "destructive",
       });
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    contactMutation.mutate(formData);
+  const handleSubmit = (data: ContactForm) => {
+    contactMutation.mutate(data);
   };
 
   return (
@@ -60,47 +101,70 @@ export default function ContactSection() {
               <h3 className="font-heading text-2xl font-semibold mb-6 text-foreground">
                 Напишите нам
               </h3>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <Input
-                    placeholder="Ваше имя"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                    data-testid="input-name"
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="Ваше имя"
+                            {...field}
+                            data-testid="input-name"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                </div>
-                <div>
-                  <Input
-                    type="tel"
-                    placeholder="Телефон"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    required
-                    data-testid="input-phone"
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            type="tel"
+                            placeholder="Телефон"
+                            {...field}
+                            data-testid="input-phone"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                </div>
-                <div>
-                  <Textarea
-                    placeholder="Ваше сообщение"
-                    value={formData.message}
-                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    rows={5}
-                    required
-                    data-testid="input-message"
+                  <FormField
+                    control={form.control}
+                    name="message"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Textarea
+                            placeholder="Ваше сообщение"
+                            rows={5}
+                            {...field}
+                            data-testid="input-message"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                </div>
-                <Button 
-                  type="submit" 
-                  className="w-full" 
-                  size="lg"
-                  variant="secondary"
-                  disabled={contactMutation.isPending}
-                  data-testid="button-submit-contact"
-                >
-                  {contactMutation.isPending ? "Отправка..." : "Отправить сообщение"}
-                </Button>
-              </form>
+                  <Button 
+                    type="submit" 
+                    className="w-full" 
+                    size="lg"
+                    variant="secondary"
+                    disabled={contactMutation.isPending}
+                    data-testid="button-submit-contact"
+                  >
+                    {contactMutation.isPending ? "Отправка..." : "Отправить сообщение"}
+                  </Button>
+                </form>
+              </Form>
             </CardContent>
           </Card>
 
