@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { MapPin, Phone, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function ContactSection() {
   const { toast } = useToast();
@@ -14,14 +16,30 @@ export default function ContactSection() {
     message: ""
   });
 
+  const contactMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const response = await apiRequest("POST", "/api/contact", data);
+      return await response.json() as { success: boolean; message: string };
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Успешно!",
+        description: data.message,
+      });
+      setFormData({ name: "", phone: "", message: "" });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Произошла ошибка при отправке сообщения",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Form submitted:", formData);
-    toast({
-      title: "Сообщение отправлено!",
-      description: "Мы свяжемся с вами в ближайшее время.",
-    });
-    setFormData({ name: "", phone: "", message: "" });
+    contactMutation.mutate(formData);
   };
 
   return (
@@ -77,9 +95,10 @@ export default function ContactSection() {
                   className="w-full" 
                   size="lg"
                   variant="secondary"
+                  disabled={contactMutation.isPending}
                   data-testid="button-submit-contact"
                 >
-                  Отправить сообщение
+                  {contactMutation.isPending ? "Отправка..." : "Отправить сообщение"}
                 </Button>
               </form>
             </CardContent>
